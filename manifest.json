@@ -1,0 +1,10 @@
+{
+  "name": "119 CPR 도우미",
+  "short_name": "CPR 도우미",
+  "description": "119 구급대원 현장 소생술 타이머 · 약물 가이드 · 하트세이버 작성",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#050811",
+  "theme_color": "#090e1a"
+}

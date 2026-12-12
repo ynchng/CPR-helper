@@ -1,0 +1,1621 @@
+<!DOCTYPE html>
+<html lang="ko" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="119 CPR 도우미" />
+  <meta name="theme-color" content="#090e1a" />
+  <link rel="manifest" href="./manifest.json" />
+  <title>119 CPR 도우미 — 모바일 현장 소생술 & 하트세이버</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700;800;900&family=Noto+Sans+KR:wght@400;500;700;900&display=swap');
+    body {
+      font-family: 'Inter', 'Noto Sans KR', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #050811;
+      color: #f8fafc;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    @keyframes pulse-urgent {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.75); border-color: #ef4444; }
+      50% { box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); border-color: #fca5a5; }
+    }
+    .urgent-flash {
+      animation: pulse-urgent 1s infinite;
+    }
+    .tap-btn:active {
+      transform: scale(0.97);
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
+  </style>
+</head>
+<body class="min-h-screen bg-[#050811] text-slate-100 select-none flex justify-center">
+
+  <!-- Phone-Sized App Shell -->
+  <div class="w-full max-w-[440px] min-h-screen bg-[#090e1a] sm:border-x sm:border-slate-800/80 sm:shadow-2xl flex flex-col relative pb-20">
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-[90%] max-w-[400px] pointer-events-none"></div>
+
+    <!-- Urgent Alert Banner -->
+    <div id="urgent-banner" class="hidden sticky top-0 z-40 bg-red-600 text-white px-3 py-2.5 shadow-lg border-b border-red-400">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 font-bold text-xs">
+          <span class="inline-flex h-2.5 w-2.5 rounded-full bg-white animate-ping shrink-0"></span>
+          <span id="urgent-banner-text">에피네프린 투여 시간입니다!</span>
+        </div>
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button id="banner-quick-epi-btn" type="button" class="px-2.5 py-1 rounded-lg bg-white text-red-700 font-extrabold text-[11px]">
+            투여 기록
+          </button>
+          <button id="banner-dismiss-btn" type="button" class="px-2 py-1 rounded-lg bg-red-800/80 text-white text-[11px] font-semibold">
+            닫기
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sticky Mobile Header -->
+    <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 shadow-xl px-3 pt-2.5 pb-2.5 space-y-2">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="h-8 w-8 rounded-xl bg-red-600 flex items-center justify-center shadow shrink-0">
+            <svg class="w-4 h-4 text-white" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+            </svg>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <h1 class="font-black text-sm text-white truncate">119 CPR 도우미</h1>
+              <span id="status-badge" class="px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0">대기 중</span>
+            </div>
+          </div>
+        </div>
+
+        <button id="sound-toggle-btn" type="button" class="h-8 px-2.5 rounded-lg bg-slate-800 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1 tap-btn shrink-0">
+          <span id="sound-icon">🔊</span>
+          <span class="text-[11px]">알림</span>
+        </button>
+      </div>
+
+      <!-- Patient Age Group Mode Selector + Quick Weight -->
+      <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800">
+        <button type="button" data-age-mode="adult" class="age-mode-btn flex-1 py-1.5 rounded-lg text-xs font-extrabold bg-red-600 text-white transition">성인</button>
+        <button type="button" data-age-mode="child" class="age-mode-btn flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-400 transition">소아(1세~)</button>
+        <button type="button" data-age-mode="infant" class="age-mode-btn flex-1 py-1.5 rounded-lg text-xs font-bold text-slate-400 transition">영아(&lt;1세)</button>
+        <div class="flex items-center gap-1 pl-1.5 pr-1 border-l border-slate-800">
+          <input id="quick-weight-input" type="number" min="1" max="250" value="70" aria-label="체중 kg" class="w-11 py-1 px-1 rounded-md bg-slate-900 border border-slate-700 text-center text-xs font-extrabold text-sky-300 tabular-nums focus:outline-none focus:border-sky-500" />
+          <span class="text-[11px] font-bold text-slate-400">kg</span>
+        </div>
+      </div>
+
+      <!-- Timers & Metronome Row -->
+      <div class="grid grid-cols-12 gap-1.5 items-stretch">
+        <div class="col-span-4 bg-slate-950 border border-slate-800 rounded-xl px-2 py-1.5 text-center">
+          <div class="text-[10px] text-slate-400 font-semibold">총 CPR</div>
+          <div id="total-cpr-timer" class="text-lg font-black tabular-nums text-emerald-400 leading-tight">00:00</div>
+        </div>
+
+        <button id="cycle-reset-btn" type="button" class="col-span-4 bg-slate-950 border border-slate-800 hover:border-amber-500/60 rounded-xl px-2 py-1.5 text-center transition tap-btn">
+          <div class="text-[10px] text-amber-400 font-semibold flex items-center justify-center gap-0.5">
+            <span>2분 리듬</span>
+            <svg class="w-2.5 h-2.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+          </div>
+          <div id="cycle-timer" class="text-lg font-black tabular-nums text-amber-300 leading-tight">02:00</div>
+        </button>
+
+        <div class="col-span-4 bg-slate-950 border border-slate-800 rounded-xl p-1 flex flex-col justify-between">
+          <select id="bpm-select" aria-label="압박 속도 BPM" class="w-full bg-slate-900 border border-slate-700 rounded-md text-[11px] font-extrabold text-slate-200 px-1 py-0.5 focus:outline-none">
+            <option value="100">100 BPM</option>
+            <option value="110" selected>110 BPM</option>
+            <option value="120">120 BPM</option>
+            <option value="130">130 BPM</option>
+          </select>
+          <button id="metronome-toggle-btn" type="button" class="mt-1 w-full py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 flex items-center justify-center gap-1 tap-btn">
+            <span id="metronome-dot" class="w-1.5 h-1.5 rounded-full bg-slate-500"></span>
+            <span id="metronome-label">박자 꺼짐</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Primary Start / Pause / ROSC / Reset Controls -->
+      <div class="flex items-center gap-1.5">
+        <button id="cpr-start-btn" type="button" class="flex-1 min-h-[46px] px-3 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-sm shadow-lg shadow-emerald-950/50 flex items-center justify-center gap-1.5 transition tap-btn">
+          <svg class="w-4 h-4 shrink-0" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+          <span id="cpr-start-label">AED 패치 부착 · CPR 시작</span>
+        </button>
+
+        <button id="cpr-pause-btn" type="button" class="hidden flex-1 min-h-[46px] px-3 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white font-bold text-sm transition tap-btn">
+          일시정지
+        </button>
+
+        <button id="cpr-rosc-btn" type="button" class="hidden flex-1 min-h-[46px] px-2.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-extrabold text-xs sm:text-sm transition tap-btn">
+          ROSC 달성
+        </button>
+
+        <button id="cpr-end-btn" type="button" class="hidden min-h-[46px] px-3 py-2 rounded-xl bg-rose-700 hover:bg-rose-600 text-white font-extrabold text-xs sm:text-sm transition tap-btn shrink-0">
+          종료
+        </button>
+
+        <button id="cpr-reset-btn" type="button" class="min-h-[46px] px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 font-bold text-xs transition tap-btn shrink-0">
+          초기화
+        </button>
+      </div>
+    </header>
+
+    <!-- MAIN SCROLLABLE BODY -->
+    <main class="flex-1 px-3 py-3 space-y-3">
+
+      <!-- TAB 1: ACTION PANEL -->
+      <section id="panel-action" class="space-y-3">
+
+        <!-- ROSC Achieved Quick Heart Saver Banner -->
+        <div id="rosc-saver-cta" class="hidden bg-sky-950/80 border border-sky-500/50 rounded-2xl p-3 flex items-center justify-between gap-2">
+          <div class="text-xs">
+            <div class="font-black text-sky-300">🏆 병원 도착 전 ROSC 달성!</div>
+            <div class="text-slate-300 text-[11px]">하트세이버 신청 초안을 바로 작성할 수 있습니다.</div>
+          </div>
+          <button id="go-saver-from-rosc-btn" type="button" class="px-3 py-2 rounded-xl bg-sky-500 text-slate-950 font-black text-xs shrink-0 tap-btn">
+            세이버 작성
+          </button>
+        </div>
+
+        <!-- Age-Specific CPR Compression & Ventilation Strip -->
+        <div id="mode-protocol-banner" class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 flex items-center justify-between gap-2 text-xs">
+          <div>
+            <span id="protocol-mode-tag" class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 font-extrabold text-[10px] mr-1">성인</span>
+            <span id="protocol-summary" class="text-slate-200 font-semibold">압박:호흡 30:2 · 깊이 약 5cm · 두 손 깍지</span>
+          </div>
+        </div>
+
+        <!-- SHOCK (Defibrillation) Card -->
+        <div class="bg-slate-900 border border-amber-500/40 rounded-2xl p-3 shadow-lg">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div class="flex items-center gap-1.5">
+              <span class="px-2 py-0.5 rounded-md bg-amber-500/20 text-amber-300 font-black text-[11px] border border-amber-500/30">제세동</span>
+              <span class="text-xs text-slate-400">누적 <strong id="shock-count-badge" class="text-amber-300">0</strong>회</span>
+            </div>
+            <div class="flex items-center gap-1" id="energy-selector"></div>
+          </div>
+
+          <button id="shock-btn" type="button" class="w-full min-h-[58px] rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 hover:from-amber-400 hover:to-orange-400 text-slate-950 font-black text-base shadow-lg shadow-amber-950/40 flex items-center justify-center gap-2 transition tap-btn">
+            <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M11.3 1.046A1 1 0 0112 2v5h4a1 1 0 01.82 1.573l-7 10A1 1 0 018 18v-5H4a1 1 0 01-.82-1.573l7-10a1 1 0 011.12-.38z" clip-rule="evenodd"/></svg>
+            <span>SHOCK 시행 기록 (<span id="selected-energy-label">200J</span>)</span>
+          </button>
+
+          <div id="antiarrhythmic-hint" class="hidden mt-2 px-2.5 py-1.5 rounded-xl bg-purple-950/60 border border-purple-500/40 text-purple-200 text-[11px] font-semibold">
+            ⚡ 제세동 3회 이상 불응성 VF/pVT: 아미오다론 또는 리도카인 투여 고려
+          </div>
+        </div>
+
+        <!-- EPINEPHRINE Card with 3-min Auto Timer -->
+        <div id="epi-card" class="bg-slate-900 border-2 border-red-500/40 rounded-2xl p-3 shadow-lg transition">
+          <div class="flex items-center justify-between gap-2 mb-2">
+            <div>
+              <div class="flex items-center gap-1.5">
+                <h2 class="text-sm font-black text-white">에피네프린</h2>
+                <span id="epi-dose-badge" class="px-1.5 py-0.5 rounded bg-red-500/20 text-red-300 text-[10px] font-bold border border-red-500/30">1mg IV/IO</span>
+              </div>
+              <p class="text-[11px] text-slate-400">투여 후 NS 플러싱 + 팔 거상</p>
+            </div>
+            <div class="flex items-center gap-1">
+              <select id="epi-interval-select" aria-label="에피네프린 알림 간격" class="bg-slate-800 border border-slate-700 text-slate-200 text-[11px] font-bold rounded-lg px-1.5 py-1">
+                <option value="120">2분</option>
+                <option value="180" selected>3분</option>
+                <option value="240">4분</option>
+                <option value="300">5분</option>
+              </select>
+              <button type="button" data-open-guide="epi" class="open-guide-btn px-2 py-1 rounded-lg bg-slate-800 text-sky-300 text-[11px] font-bold border border-slate-700">
+                ℹ️
+              </button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-12 gap-2 items-stretch">
+            <button id="epi-btn" type="button" class="col-span-7 min-h-[60px] rounded-2xl bg-red-600 hover:bg-red-500 text-white font-black text-sm shadow-lg shadow-red-950/50 flex items-center justify-between px-3 transition tap-btn">
+              <div class="text-left">
+                <div class="flex items-center gap-1">
+                  <span>💉</span>
+                  <span>에피 투여</span>
+                </div>
+                <div id="epi-btn-sub" class="text-[10px] font-bold text-red-100 mt-0.5">1mg (1:1000 1mL)</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-lg bg-red-950/70 text-red-100 text-xs font-extrabold">
+                #<span id="epi-count">0</span>
+              </span>
+            </button>
+
+            <div id="epi-timer-box" class="col-span-5 bg-slate-950 border border-slate-800 rounded-2xl px-2 py-1.5 flex flex-col justify-center text-center">
+              <div class="text-[10px] font-bold text-slate-400">다음 투여</div>
+              <div id="epi-countdown" class="text-2xl font-black tabular-nums text-slate-300 leading-tight">03:00</div>
+              <div id="epi-timer-status" class="text-[9px] font-semibold text-slate-500">대기 중</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- AMIODARONE & LIDOCAINE Cards -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div class="bg-slate-900 border border-purple-500/30 rounded-2xl p-3 shadow-lg flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-1 mb-2">
+              <div>
+                <h3 class="text-xs font-black text-white">아미오다론</h3>
+                <p class="text-[10px] text-slate-400">누적 <strong id="amio-count" class="text-purple-300">0</strong>회 (<span id="amio-total-mg">0</span>mg)</p>
+              </div>
+              <button type="button" data-open-guide="amio" class="open-guide-btn px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 text-[10px] font-bold border border-slate-700">ℹ️</button>
+            </div>
+            <div class="space-y-1.5">
+              <button id="amio-300-btn" type="button" class="w-full min-h-[44px] rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-extrabold text-xs shadow transition tap-btn flex flex-col items-center justify-center px-1">
+                <span id="amio-btn1-title">1차 300mg</span>
+                <span id="amio-btn1-sub" class="text-[9px] font-normal text-purple-100">초회 Bolus</span>
+              </button>
+              <button id="amio-150-btn" type="button" class="w-full min-h-[40px] rounded-xl bg-purple-900/80 hover:bg-purple-800 border border-purple-500/40 text-purple-100 font-bold text-xs transition tap-btn flex flex-col items-center justify-center px-1">
+                <span id="amio-btn2-title">2차 150mg</span>
+              </button>
+            </div>
+          </div>
+
+          <div class="bg-slate-900 border border-cyan-500/30 rounded-2xl p-3 shadow-lg flex flex-col justify-between">
+            <div class="flex items-start justify-between gap-1 mb-2">
+              <div>
+                <h3 class="text-xs font-black text-white">리도카인</h3>
+                <p class="text-[10px] text-slate-400"><strong id="lido-weight-label" class="text-cyan-300">70</strong>kg · <strong id="lido-count" class="text-cyan-300">0</strong>회</p>
+              </div>
+              <button type="button" data-open-guide="lido" class="open-guide-btn px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 text-[10px] font-bold border border-slate-700">ℹ️</button>
+            </div>
+            <div class="space-y-1.5">
+              <button id="lido-init-btn" type="button" class="w-full min-h-[44px] rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-extrabold text-xs shadow transition tap-btn flex flex-col items-center justify-center px-1">
+                <span id="lido-init-title">초회 1~1.5mg/kg</span>
+                <span id="lido-init-mg" class="text-[9px] font-bold text-slate-900">약 70~105mg</span>
+              </button>
+              <button id="lido-add-btn" type="button" class="w-full min-h-[40px] rounded-xl bg-cyan-950 hover:bg-cyan-900 border border-cyan-500/40 text-cyan-100 font-bold text-xs transition tap-btn flex flex-col items-center justify-center px-1">
+                <span>추가 0.5~0.75mg/kg</span>
+                <span id="lido-add-mg" class="text-[9px] font-normal text-cyan-200">약 35~53mg</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Quick Field Action Chips -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3 space-y-2.5">
+          <div class="text-[11px] font-bold text-slate-400">빠른 처치 기록 (원터치)</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" data-quick="루카스(LUCAS) 자동흉부압박기 적용" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-emerald-500/40 text-[11px] font-bold text-emerald-300 tap-btn">⚙️ 루카스(LUCAS) 적용</button>
+            <button type="button" data-quick="정맥로(IV) 확보 완료" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 tap-btn">🩸 IV 확보</button>
+            <button type="button" data-quick="전문기도기(I-gel/기관삽관) 거치" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-200 tap-btn">🫁 전문기도기</button>
+            <button type="button" data-quick="리듬 확인: VF (심실세동)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-[11px] font-extrabold text-amber-300 tap-btn">⚡ VF</button>
+            <button type="button" data-quick="리듬 확인: pVT (무맥성 심실빈맥)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-amber-500/40 text-[11px] font-extrabold text-amber-300 tap-btn">⚡ pVT(무맥성)</button>
+            <button type="button" data-quick="리듬 확인: VT (맥박 있음 · 유맥성)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-rose-500/40 text-[11px] font-extrabold text-rose-300 tap-btn">💓 VT(맥박있음)</button>
+            <button type="button" data-quick="리듬 확인: Asystole (무수축)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 tap-btn">📉 Asystole</button>
+            <button type="button" data-quick="리듬 확인: PEA (무맥성 전기활동)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-slate-700 text-[11px] font-bold text-slate-300 tap-btn">📉 PEA</button>
+            <button type="button" id="quick-rosc-btn" class="px-2.5 py-2 rounded-xl bg-sky-600/90 hover:bg-sky-500 border border-sky-400 text-[11px] font-black text-white tap-btn">💚 ROSC</button>
+            <button type="button" data-quick="구급차 이송 개시 (현장 출발)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-sky-500/30 text-[11px] font-bold text-sky-300 tap-btn">🚑 이송 개시</button>
+            <button type="button" data-quick="병원 도착 (응급실 인계)" class="quick-action-btn px-2.5 py-2 rounded-xl bg-slate-800 border border-indigo-500/40 text-[11px] font-bold text-indigo-300 tap-btn">🏥 병원 도착</button>
+          </div>
+          <form id="quick-custom-form" class="flex gap-1.5 pt-1 border-t border-slate-800/80">
+            <input id="quick-custom-input" type="text" placeholder="직접 입력 (예: 흡인 시행, 의료지도 연결 등)" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+            <button type="submit" class="px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-extrabold text-white tap-btn shrink-0">기록</button>
+          </form>
+        </div>
+      </section>
+
+      <!-- TAB 2: PATIENT & SCENE INFO PANEL -->
+      <section id="panel-patient" class="hidden space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 space-y-3.5">
+          <div class="flex items-center justify-between border-b border-slate-800 pb-2.5">
+            <div>
+              <h2 class="text-sm font-black text-white">환자 및 현장 정보</h2>
+              <p class="text-[11px] text-slate-400">타임라인 · 하트세이버 양식에 자동 반영</p>
+            </div>
+            <button id="save-patient-log-btn" type="button" class="px-3 py-1.5 rounded-xl bg-emerald-600 text-white text-xs font-extrabold tap-btn">
+              타임라인 기록
+            </button>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">환자명</label>
+              <input id="pt-name" type="text" placeholder="미상 / 홍길동" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">생년월일 / 나이</label>
+              <input id="pt-dob" type="text" placeholder="예: 650101 / 60세" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">성별</label>
+              <div class="grid grid-cols-3 gap-1">
+                <button type="button" data-gender="남" class="gender-btn py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-slate-300">남</button>
+                <button type="button" data-gender="여" class="gender-btn py-2 rounded-lg bg-slate-950 border border-slate-700 text-xs font-bold text-slate-300">여</button>
+                <button type="button" data-gender="미상" class="gender-btn py-2 rounded-lg bg-sky-600 border border-sky-500 text-xs font-bold text-white">미상</button>
+              </div>
+            </div>
+            <div>
+              <label class="block text-[11px] font-bold text-slate-400 mb-1">추정 체중 (kg)</label>
+              <input id="pt-weight" type="number" min="1" max="250" value="70" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+            </div>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">심정지 목격 여부</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-witness="목격" class="witness-btn py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">목격</button>
+              <button type="button" data-witness="비목격" class="witness-btn py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">비목격</button>
+              <button type="button" data-witness="미상" class="witness-btn py-2 rounded-lg bg-sky-600 border border-sky-500 text-xs font-bold text-white">미상</button>
+            </div>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-slate-400 mb-1.5">목격자 가슴압박 (Bystander CPR)</div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-bystander="예 (시행)" class="bystander-btn py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">예</button>
+              <button type="button" data-bystander="아니오" class="bystander-btn py-2 rounded-lg bg-slate-900 border border-slate-700 text-xs font-bold text-slate-300">아니오</button>
+              <button type="button" data-bystander="미상" class="bystander-btn py-2 rounded-lg bg-sky-600 border border-sky-500 text-xs font-bold text-white">미상</button>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2">
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] font-bold text-slate-300">LNT</label>
+                <button type="button" data-time-target="pt-lnt" class="now-time-btn px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-bold text-sky-300">지금</button>
+              </div>
+              <input id="pt-lnt" type="time" class="w-full px-1.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] font-bold text-slate-300">FAT</label>
+                <button type="button" data-time-target="pt-fat" class="now-time-btn px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-bold text-sky-300">지금</button>
+              </div>
+              <input id="pt-fat" type="time" class="w-full px-1.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+            <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2">
+              <div class="flex items-center justify-between mb-1">
+                <label class="text-[10px] font-bold text-slate-300">AED부착</label>
+                <button type="button" data-time-target="pt-aed-time" class="now-time-btn px-1.5 py-0.5 rounded bg-slate-800 text-[9px] font-bold text-sky-300">지금</button>
+              </div>
+              <input id="pt-aed-time" type="time" class="w-full px-1.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-xs text-white" />
+            </div>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5 space-y-2">
+            <div class="flex items-center justify-between">
+              <div class="text-[11px] font-bold text-slate-300">CPC Scale <span class="text-[10px] font-normal text-slate-500">(뇌기능수행범주 · Level 1~5)</span></div>
+              <button id="toggle-cpc-guide-btn" type="button" class="text-[10px] font-bold text-sky-400 underline">전체 기준 보기</button>
+            </div>
+            <div class="grid grid-cols-3 gap-1.5">
+              <button type="button" data-cpc="CPC 1 (양호·의식명료)" class="cpc-btn py-2 px-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">1 양호(의식명료)</button>
+              <button type="button" data-cpc="CPC 2 (중등도·의식O)" class="cpc-btn py-2 px-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">2 중등(의식O)</button>
+              <button type="button" data-cpc="CPC 3 (중증·의식X)" class="cpc-btn py-2 px-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">3 중증(의식X)</button>
+              <button type="button" data-cpc="CPC 4 (혼수/식물·의식X)" class="cpc-btn py-2 px-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">4 혼수/식물</button>
+              <button type="button" data-cpc="CPC 5 (뇌사·무호흡/무반사)" class="cpc-btn py-2 px-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">5 뇌사</button>
+              <button type="button" data-cpc="미상" class="cpc-btn py-2 px-1 rounded-lg bg-sky-600 border border-sky-500 text-[11px] font-bold text-white">미상</button>
+            </div>
+            <div id="cpc-desc-box" class="px-2.5 py-1.5 rounded-lg bg-slate-900/90 border border-slate-800 text-[11px] text-slate-300">
+              선택된 CPC 등급의 상세 기준이 여기에 표시됩니다.
+            </div>
+            <div id="cpc-full-guide" class="hidden p-2.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] text-slate-300 space-y-1 leading-relaxed">
+              <div><strong class="text-emerald-300">• CPC 1 (의식명료):</strong> 양호한 수행능력 · 노동(직업) 가능 / 경미한 신경적 결함 인정</div>
+              <div><strong class="text-sky-300">• CPC 2 (의식 O):</strong> 중등도 뇌기능 장애 · 독립적 일상생활 가능 / 주거환경에서 노동 가능</div>
+              <div><strong class="text-amber-300">• CPC 3 (의식 X):</strong> 중증 뇌기능 장애 · 타인의 도움 필요 (심각한 치매, 마비 등)</div>
+              <div><strong class="text-orange-300">• CPC 4 (의식 X):</strong> 혼수 또는 식물인간 상태 · 상호작용 없는 무의식 / 대뇌반응 없음</div>
+              <div><strong class="text-red-300">• CPC 5 (의식 X):</strong> 뇌사 (Brain Death) · 무호흡, 무반사</div>
+            </div>
+          </div>
+
+          <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-2.5">
+            <div class="text-[11px] font-bold text-slate-300 mb-1.5">과거력 (PMHx · 다중 선택)</div>
+            <div class="flex flex-wrap gap-1.5 mb-2">
+              <button type="button" data-pmhx="고혈압" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">고혈압</button>
+              <button type="button" data-pmhx="당뇨" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">당뇨</button>
+              <button type="button" data-pmhx="심장질환" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">심장질환</button>
+              <button type="button" data-pmhx="뇌혈관질환" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">뇌혈관</button>
+              <button type="button" data-pmhx="호흡기질환" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">호흡기</button>
+              <button type="button" data-pmhx="신장질환" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">신장질환</button>
+              <button type="button" data-pmhx="악성종양(암)" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">암</button>
+              <button type="button" data-pmhx="특이과거력 없음" class="pmhx-btn px-2.5 py-1.5 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300">없음</button>
+            </div>
+            <input id="pt-pmhx-note" type="text" placeholder="기타 과거력 · 특이사항 메모" class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: DRUG & PEDIATRIC GUIDE PANEL -->
+      <section id="panel-guide" class="hidden space-y-3">
+        <div class="flex gap-1.5 overflow-x-auto pb-1">
+          <button type="button" data-guide-filter="all" class="guide-filter-btn px-3 py-1.5 rounded-xl bg-sky-600 text-white text-xs font-extrabold shrink-0">전체</button>
+          <button type="button" data-guide-filter="epi" class="guide-filter-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">에피네프린</button>
+          <button type="button" data-guide-filter="amio" class="guide-filter-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">아미오다론</button>
+          <button type="button" data-guide-filter="lido" class="guide-filter-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">리도카인</button>
+          <button type="button" data-guide-filter="peds" class="guide-filter-btn px-3 py-1.5 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold shrink-0">소아·영아 요약</button>
+        </div>
+
+        <article id="guide-card-epi" class="guide-card bg-slate-900 border border-red-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-red-400">1. 에피네프린 (Epinephrine)</h3>
+            <span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 text-[10px] font-bold">1선 혈관수축제</span>
+          </div>
+          <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1">
+            <div><strong class="text-slate-200">🎯 목적:</strong> <span class="text-slate-400">관상동맥·뇌 관류압 상승 및 자발순환회복(ROSC) 유도</span></div>
+            <div><strong class="text-slate-200">⚙️ 기전:</strong> <span class="text-slate-400">α-수용체 자극(말초혈관 수축→대동맥 이완기압 상승) + β-수용체 자극(수축력·박동수 증가)</span></div>
+            <div><strong class="text-slate-200">💉 성인:</strong> <span class="text-slate-300">1mg (1:1000 1mL) IV/IO · 3~5분 간격</span></div>
+            <div><strong class="text-slate-200">👶 소아·영아:</strong> <span class="text-slate-300">0.01 mg/kg (1:10,000 0.1 mL/kg, 최대 1mg) IV/IO · 3~5분 간격</span></div>
+          </div>
+          <div class="bg-red-950/50 border border-red-500/50 p-3 rounded-xl">
+            <div class="text-[11px] font-extrabold text-red-300 mb-1">📢 현장 투여 멘트</div>
+            <p class="text-xs font-bold text-white leading-relaxed">
+              "1cc(성인 1mg) 투여 후 바로 NS(생리식염수) 20mL를 빠르게 플러싱하고, 투여 부위를 거상하여 약물이 빠르게 심장으로 갈 수 있게 도와주세요."
+            </p>
+          </div>
+        </article>
+
+        <article id="guide-card-amio" class="guide-card bg-slate-900 border border-purple-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-purple-300">2. 아미오다론 (Amiodarone)</h3>
+            <span class="px-2 py-0.5 rounded-full bg-purple-500/20 text-purple-300 text-[10px] font-bold">Class III 항부정맥제</span>
+          </div>
+          <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1">
+            <div><strong class="text-slate-200">🎯 목적:</strong> <span class="text-slate-400">제세동 불응성 심실세동(VF) / 무맥성 심실빈맥(pVT)</span></div>
+            <div><strong class="text-slate-200">⚙️ 기전:</strong> <span class="text-slate-400">심근 K⁺ 통로 차단으로 활동전위 기간·불응기 연장</span></div>
+            <div><strong class="text-slate-200">💉 성인:</strong> <span class="text-slate-300">1차 300mg → 지속 시 2차 150mg (5DW에 믹스하여 IV 볼루스)</span></div>
+            <div><strong class="text-slate-200">👶 소아·영아:</strong> <span class="text-slate-300">5 mg/kg IV/IO (최대 300mg, 의료지도 하 투여)</span></div>
+          </div>
+          <div class="bg-purple-950/50 border border-purple-500/50 p-3 rounded-xl">
+            <div class="text-[11px] font-extrabold text-purple-300 mb-1">📢 현장 투여 멘트</div>
+            <p class="text-xs font-bold text-white leading-relaxed">
+              "3차 제세동 후에도 VF/pVT 지속 시 <strong class="text-purple-200">5DW(5% 포도당 수액)에 믹스해서 IV 볼루스</strong>로 투여하고, 즉시 NS 플러싱 및 투여 부위 거상! (기관내 투여 불가)"
+            </p>
+          </div>
+        </article>
+
+        <article id="guide-card-lido" class="guide-card bg-slate-900 border border-cyan-500/40 rounded-2xl p-3.5 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-black text-cyan-300">3. 리도카인 (Lidocaine)</h3>
+            <span class="px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 text-[10px] font-bold">Class Ib 항부정맥제</span>
+          </div>
+          <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1">
+            <div><strong class="text-slate-200">🎯 목적:</strong> <span class="text-slate-400">아미오다론 대체 불응성 VF / pVT 치료</span></div>
+            <div><strong class="text-slate-200">⚙️ 기전:</strong> <span class="text-slate-400">심근 Na⁺ 통로 차단 → 심실 자동능 억제 및 VF 역치 상승</span></div>
+            <div><strong class="text-slate-200">💉 성인:</strong> <span class="text-slate-300">초회 1~1.5mg/kg 바로 IV 볼루스 → 5~10분 후 0.5~0.75mg/kg (최대 3mg/kg)</span></div>
+            <div><strong class="text-slate-200">👶 소아·영아:</strong> <span class="text-slate-300">초회 1 mg/kg 바로 IV 볼루스 (최대 100mg)</span></div>
+          </div>
+          <div class="bg-cyan-950/50 border border-cyan-500/50 p-3 rounded-xl">
+            <div class="text-[11px] font-extrabold text-cyan-300 mb-1">📢 현장 투여 멘트</div>
+            <p class="text-xs font-bold text-white leading-relaxed">
+              "체중(kg) 확인 후 <strong class="text-cyan-200">바로 IV 볼루스</strong>로 투여하고 즉시 NS 플러싱 + 투여 부위 거상! (아미오다론과 중복 투여 주의)"
+            </p>
+          </div>
+        </article>
+
+        <article id="guide-card-peds" class="guide-card bg-slate-900 border border-emerald-500/40 rounded-2xl p-3.5 space-y-2">
+          <h3 class="text-sm font-black text-emerald-300">4. 소아 · 영아 CPR 핵심 비교</h3>
+          <div class="bg-slate-950/80 p-2.5 rounded-xl border border-slate-800 text-xs space-y-1.5 text-slate-300">
+            <div><strong class="text-amber-300">• 제세동:</strong> 1차 <strong>2 J/kg</strong> → 2차 이후 <strong>4 J/kg</strong> 이상 (최대 10 J/kg 또는 성인 최대치)</div>
+            <div><strong class="text-emerald-300">• 압박:호흡 비율:</strong> 1인 구조자 <strong>30:2</strong> · 2인 구조자(구급대) <strong>15:2</strong></div>
+            <div><strong class="text-sky-300">• 소아(1세~):</strong> 가슴 깊이 1/3 (약 5cm), 한 손 또는 두 손</div>
+            <div><strong class="text-pink-300">• 영아(&lt;1세):</strong> 가슴 깊이 1/3 (약 4cm), 2인 <strong>양손 감싼 두 엄지</strong> (1인 두 손가락)</div>
+            <div class="text-[11px] text-slate-400 pt-1">※ 소아·영아는 호흡부전으로 인한 질식성 심정지가 많아 인공호흡 병행이 특히 중요합니다.</div>
+          </div>
+        </article>
+      </section>
+
+      <!-- TAB 4: TIMELINE LOG PANEL -->
+      <section id="panel-log" class="hidden space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5 shadow-xl">
+          <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800">
+            <div>
+              <h2 class="text-sm font-black text-white">⏱️ 실시간 처치 타임라인</h2>
+              <p class="text-[10px] text-slate-400">경과시간 · 실제시각 자동 기록</p>
+            </div>
+            <button id="copy-summary-btn" type="button" class="px-3 py-1.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-extrabold shadow transition tap-btn">
+              인계 요약 복사
+            </button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-1.5 my-2.5 text-center">
+            <div class="bg-slate-950 rounded-xl p-1.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">SHOCK</div>
+              <div id="summary-shock" class="text-sm font-black text-amber-400">0회</div>
+            </div>
+            <div class="bg-slate-950 rounded-xl p-1.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">에피네프린</div>
+              <div id="summary-epi" class="text-sm font-black text-red-400">0회</div>
+            </div>
+            <div class="bg-slate-950 rounded-xl p-1.5 border border-slate-800">
+              <div class="text-[10px] text-slate-400">항부정맥제</div>
+              <div id="summary-anti" class="text-sm font-black text-purple-300">0회</div>
+            </div>
+          </div>
+
+          <form id="manual-note-form" class="flex gap-1.5 mb-2.5">
+            <input id="manual-note-input" type="text" placeholder="현장 메모 추가 (예: 보호자 동의, 기도흡인 등)" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 text-xs text-white focus:border-sky-500 focus:outline-none" />
+            <button type="submit" class="px-3 py-2 rounded-xl bg-slate-800 border border-slate-700 text-xs font-bold text-white tap-btn shrink-0">추가</button>
+          </form>
+
+          <div id="timeline-list" class="space-y-2 max-h-[55vh] overflow-y-auto pr-1">
+            <div class="text-center py-8 text-slate-500 text-xs">
+              아직 기록된 이벤트가 없습니다.<br />상단의 <strong class="text-emerald-400">AED 패치 부착 · CPR 시작</strong> 버튼을 누르면 자동 기록됩니다.
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: LOCKED HEART SAVER -->
+      <section id="panel-saver" class="hidden space-y-3">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-8 text-center space-y-3 shadow-xl">
+          <div class="mx-auto h-14 w-14 rounded-2xl bg-slate-800 border border-slate-700 flex items-center justify-center text-2xl">
+            🔒
+          </div>
+          <h2 class="text-base font-black text-white">하트세이버 작성 기능</h2>
+          <div class="inline-block px-3 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-extrabold">
+            추후 업데이트 예정
+          </div>
+          <p class="text-xs text-slate-400 leading-relaxed">
+            경기도소방 하트세이버 양식 및 공적조서 자동 작성 기능은<br />현장 검토 후 추후 업데이트될 예정입니다.
+          </p>
+        </div>
+      </section>
+
+      <footer class="pt-2 pb-4 text-center text-[10px] text-slate-500">
+        119 구급대원 현장 보조 시안 · 실제 처치는 KALS/ACLS 지침 및 의료지도 우선
+      </footer>
+    </main>
+
+    <!-- Fixed Bottom Mobile Tab Bar (5 Tabs) -->
+    <nav class="fixed bottom-0 left-1/2 -translate-x-1/2 w-full max-w-[440px] z-30 bg-slate-900/95 backdrop-blur border-t border-slate-800 px-1.5 py-1.5 grid grid-cols-5 gap-1 shadow-2xl">
+      <button type="button" data-tab="action" class="bottom-tab-btn py-1.5 rounded-xl text-[10px] font-extrabold bg-red-600 text-white flex flex-col items-center gap-0.5 tap-btn">
+        <span>⚡</span>
+        <span>처치</span>
+      </button>
+      <button type="button" data-tab="patient" class="bottom-tab-btn py-1.5 rounded-xl text-[10px] font-bold bg-slate-800 text-slate-300 flex flex-col items-center gap-0.5 tap-btn">
+        <span>📋</span>
+        <span>환자</span>
+      </button>
+      <button type="button" data-tab="guide" class="bottom-tab-btn py-1.5 rounded-xl text-[10px] font-bold bg-slate-800 text-slate-300 flex flex-col items-center gap-0.5 tap-btn">
+        <span>💊</span>
+        <span>도우미</span>
+      </button>
+      <button type="button" data-tab="log" class="bottom-tab-btn py-1.5 rounded-xl text-[10px] font-bold bg-slate-800 text-slate-300 flex flex-col items-center gap-0.5 tap-btn relative">
+        <span>⏱️</span>
+        <span>기록</span>
+        <span id="mobile-log-count" class="absolute top-0.5 right-1 px-1 rounded-full bg-slate-950 text-sky-300 text-[9px] font-black">0</span>
+      </button>
+      <button type="button" data-tab="saver" class="bottom-tab-btn py-1.5 rounded-xl text-[10px] font-bold bg-slate-800 text-slate-400 flex flex-col items-center gap-0.5 tap-btn">
+        <span>🔒</span>
+        <span>세이버</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- In-page Confirmation Modal -->
+  <div id="confirm-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-xs w-full p-5 shadow-2xl space-y-4">
+      <h3 id="modal-title" class="text-base font-black text-white">확인</h3>
+      <p id="modal-message" class="text-xs text-slate-300 leading-relaxed"></p>
+      <div class="flex flex-wrap justify-end gap-2">
+        <button id="modal-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 text-xs font-bold text-slate-300">취소</button>
+        <button id="modal-secondary-btn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-extrabold text-white">타이머 계속</button>
+        <button id="modal-confirm-btn" type="button" class="px-3.5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-xs font-extrabold text-white">확인</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const AGE_CONFIG = {
+        adult: {
+          label: '성인',
+          defaultWeight: 70,
+          protocol: '압박:호흡 30:2 · 깊이 약 5cm · 두 손 깍지',
+          energies: ['150J', '200J', '300J', '360J'],
+          defaultEnergy: '200J'
+        },
+        child: {
+          label: '소아(1세~)',
+          defaultWeight: 20,
+          protocol: '2인 15:2 (1인 30:2) · 깊이 1/3(5cm) · 한/두 손',
+          energies: ['2J/kg', '4J/kg', '6J/kg'],
+          defaultEnergy: '2J/kg'
+        },
+        infant: {
+          label: '영아(<1세)',
+          defaultWeight: 7,
+          protocol: '2인 15:2 (양엄지) · 깊이 1/3(4cm) · 1인 두손가락',
+          energies: ['2J/kg', '4J/kg', '6J/kg'],
+          defaultEnergy: '2J/kg'
+        }
+      };
+
+      const state = {
+        ageMode: 'adult',
+        status: 'idle',
+        cprElapsedSec: 0,
+        cycleRemainingSec: 120,
+        epiIntervalSec: 180,
+        epiRemainingSec: 180,
+        epiTimerActive: false,
+        soundEnabled: true,
+        metronomeEnabled: false,
+        bpm: 110,
+        selectedEnergy: '200J',
+        shockCount: 0,
+        epiCount: 0,
+        amioCount: 0,
+        amioTotalMg: 0,
+        lidoCount: 0,
+        activeTab: 'action',
+        guideFilter: 'all',
+        patient: {
+          name: '',
+          dob: '',
+          gender: '미상',
+          weight: 70,
+          witness: '미상',
+          bystander: '미상',
+          lnt: '',
+          fat: '',
+          aedTime: '',
+          cpc: '미상',
+          pmhx: [],
+          pmhxNote: ''
+        },
+        logs: []
+      };
+
+      let mainIntervalId = null;
+      let metronomeIntervalId = null;
+      let audioCtx = null;
+      let wakeLockSentinel = null;
+      let modalCallback = null;
+      let modalSecondaryCallback = null;
+
+      async function requestWakeLock() {
+        try {
+          if ('wakeLock' in navigator && !wakeLockSentinel) {
+            wakeLockSentinel = await navigator.wakeLock.request('screen');
+          }
+        } catch (_) {}
+      }
+
+      function pad2(n) {
+        return String(Math.max(0, Math.floor(n))).padStart(2, '0');
+      }
+
+      function formatMMSS(sec) {
+        return `${pad2(Math.floor(sec / 60))}:${pad2(sec % 60)}`;
+      }
+
+      function getNowHHMMSS() {
+        const d = new Date();
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}:${pad2(d.getSeconds())}`;
+      }
+
+      function getNowHHMM() {
+        const d = new Date();
+        return `${pad2(d.getHours())}:${pad2(d.getMinutes())}`;
+      }
+
+      function getTodayKorean() {
+        const d = new Date();
+        return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일`;
+      }
+
+      function ensureAudio() {
+        if (!audioCtx) {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (Ctx) audioCtx = new Ctx();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume().catch(() => {});
+        }
+      }
+
+      function playBeep(freq, durationMs, type = 'sine', volume = 0.25) {
+        if (!state.soundEnabled) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(volume, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + durationMs / 1000);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + durationMs / 1000);
+        } catch (_) {}
+      }
+
+      function triggerVibration(pattern = [200, 100, 300]) {
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.vibrate === 'function') {
+            window.AndroidBridge.vibrate(450);
+            return;
+          }
+          if (navigator.vibrate) navigator.vibrate(pattern);
+        } catch (_) {}
+      }
+
+      function playUrgentChime() {
+        // "삐빕!" 단발 2음 비프음 + 진동 (안드로이드 앱 브리지 우선, 웹 폴백)
+        try {
+          if (window.AndroidBridge && typeof window.AndroidBridge.playUrgentBeep === 'function') {
+            window.AndroidBridge.playUrgentBeep();
+          } else {
+            playBeep(1250, 90, 'square', 0.25);
+            setTimeout(() => playBeep(1550, 170, 'square', 0.28), 130);
+          }
+        } catch (_) {}
+        triggerVibration([220, 100, 320]);
+      }
+
+      function showToast(message, tone = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const colors = {
+          info: 'bg-slate-800 border-slate-600 text-white',
+          success: 'bg-emerald-700 border-emerald-500 text-white',
+          warn: 'bg-amber-600 border-amber-400 text-slate-950',
+          danger: 'bg-red-600 border-red-400 text-white'
+        };
+        el.className = `pointer-events-auto px-3.5 py-2 rounded-xl border shadow-xl text-xs font-bold text-center transition-all ${colors[tone] || colors.info}`;
+        el.textContent = message;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.classList.add('opacity-0');
+          setTimeout(() => el.remove(), 250);
+        }, 2500);
+      }
+
+      function copyTextToClipboard(text, successMsg) {
+        const fallbackCopy = () => {
+          const ta = document.createElement('textarea');
+          ta.value = text;
+          ta.style.position = 'fixed';
+          ta.style.opacity = '0';
+          document.body.appendChild(ta);
+          ta.select();
+          try {
+            document.execCommand('copy');
+            showToast(successMsg, 'success');
+          } catch (_) {
+            showToast('복사에 실패했습니다.', 'danger');
+          }
+          ta.remove();
+        };
+
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(text)
+            .then(() => showToast(successMsg, 'success'))
+            .catch(fallbackCopy);
+        } else {
+          fallbackCopy();
+        }
+      }
+
+      function openModal(title, message, onConfirm, options = {}) {
+        document.getElementById('modal-title').textContent = title;
+        document.getElementById('modal-message').textContent = message;
+        const confirmBtn = document.getElementById('modal-confirm-btn');
+        const secBtn = document.getElementById('modal-secondary-btn');
+        confirmBtn.textContent = options.confirmLabel || '확인';
+        if (options.secondaryLabel && options.onSecondary) {
+          secBtn.textContent = options.secondaryLabel;
+          secBtn.classList.remove('hidden');
+          modalSecondaryCallback = options.onSecondary;
+        } else {
+          secBtn.classList.add('hidden');
+          modalSecondaryCallback = null;
+        }
+        modalCallback = onConfirm;
+        document.getElementById('confirm-modal').classList.remove('hidden');
+      }
+
+      function closeModal() {
+        document.getElementById('confirm-modal').classList.add('hidden');
+        modalCallback = null;
+        modalSecondaryCallback = null;
+      }
+
+      function addLog(category, title, detail = '') {
+        state.logs.unshift({
+          id: Date.now() + Math.random().toString(16).slice(2, 6),
+          elapsed: formatMMSS(state.cprElapsedSec),
+          clock: getNowHHMMSS(),
+          category,
+          title,
+          detail
+        });
+        renderTimeline();
+      }
+
+      function deleteLog(id) {
+        state.logs = state.logs.filter(item => item.id !== id);
+        renderTimeline();
+      }
+
+      function startMainTimer() {
+        if (mainIntervalId) clearInterval(mainIntervalId);
+        mainIntervalId = setInterval(() => {
+          if (state.status !== 'running') return;
+          state.cprElapsedSec += 1;
+
+          if (state.cycleRemainingSec > 0) {
+            state.cycleRemainingSec -= 1;
+            if (state.cycleRemainingSec === 0) {
+              playUrgentChime();
+              showToast('⏱️ 2분 경과! 리듬 확인 및 가슴압박 교대', 'warn');
+            }
+          }
+
+          if (state.epiTimerActive && state.epiRemainingSec > 0) {
+            state.epiRemainingSec -= 1;
+            if (state.epiRemainingSec === 0) {
+              playUrgentChime();
+              showUrgentBanner('에피네프린 투여 시간입니다!');
+            }
+          }
+
+          renderTimers();
+        }, 1000);
+      }
+
+      function showUrgentBanner(msg) {
+        document.getElementById('urgent-banner-text').textContent = msg;
+        document.getElementById('urgent-banner').classList.remove('hidden');
+        document.getElementById('epi-card').classList.add('urgent-flash');
+      }
+
+      function hideUrgentBanner() {
+        document.getElementById('urgent-banner').classList.add('hidden');
+        document.getElementById('epi-card').classList.remove('urgent-flash');
+      }
+
+      function startMetronomeLoop() {
+        if (metronomeIntervalId) {
+          clearInterval(metronomeIntervalId);
+          metronomeIntervalId = null;
+        }
+        if (state.metronomeEnabled) {
+          playBeep(660, 45, 'triangle', 0.15);
+          metronomeIntervalId = setInterval(() => {
+            if (state.metronomeEnabled) {
+              playBeep(660, 45, 'triangle', 0.15);
+            }
+          }, Math.round(60000 / state.bpm));
+        }
+      }
+
+      function toggleMetronome() {
+        ensureAudio();
+        state.metronomeEnabled = !state.metronomeEnabled;
+        startMetronomeLoop();
+        if (state.metronomeEnabled) {
+          showToast(`${state.bpm} BPM 메트로놈 시작`, 'info');
+        }
+        renderHeaderControls();
+      }
+
+      function getWeightKg() {
+        const w = Number(state.patient.weight);
+        return w > 0 ? w : AGE_CONFIG[state.ageMode].defaultWeight;
+      }
+
+      function getComputedShockDisplay(energyToken) {
+        if (state.ageMode === 'adult') return energyToken;
+        const w = getWeightKg();
+        const mult = parseInt(energyToken, 10) || 2;
+        const j = Math.min(Math.round(w * mult), 200);
+        return `${energyToken} (${j}J)`;
+      }
+
+      function getComputedEpiDose() {
+        if (state.ageMode === 'adult') {
+          return { label: '1mg IV/IO', sub: '1mg (1:1000 1mL)' };
+        }
+        const w = getWeightKg();
+        const mg = Math.min(w * 0.01, 1);
+        const ml = Math.min(w * 0.1, 10);
+        const mgStr = mg.toFixed(2).replace(/\.00$/, '');
+        const mlStr = ml.toFixed(1).replace(/\.0$/, '');
+        return {
+          label: `0.01mg/kg (${mgStr}mg)`,
+          sub: `${mgStr}mg (1:10,000 ${mlStr}mL)`
+        };
+      }
+
+      function setAgeMode(mode) {
+        state.ageMode = mode;
+        const cfg = AGE_CONFIG[mode];
+        state.patient.weight = cfg.defaultWeight;
+        document.getElementById('quick-weight-input').value = cfg.defaultWeight;
+        document.getElementById('pt-weight').value = cfg.defaultWeight;
+        state.selectedEnergy = cfg.defaultEnergy;
+        renderAll();
+        showToast(`${cfg.label} 모드 (기준 체중 ${cfg.defaultWeight}kg)`, 'info');
+      }
+
+      function handleStartOrResume() {
+        ensureAudio();
+        requestWakeLock();
+        if (state.status === 'idle') {
+          state.status = 'running';
+          if (!state.patient.aedTime) {
+            state.patient.aedTime = getNowHHMM();
+            document.getElementById('pt-aed-time').value = state.patient.aedTime;
+          }
+          addLog('cpr', `[${AGE_CONFIG[state.ageMode].label}] AED 부착 · CPR 시작`, `부착 시각 ${state.patient.aedTime}`);
+          startMainTimer();
+          showToast('CPR 타이머가 시작되었습니다.', 'success');
+        } else if (state.status === 'paused') {
+          state.status = 'running';
+          addLog('cpr', 'CPR 재개', '');
+          startMainTimer();
+        } else if (state.status === 'rosc' || state.status === 'ended') {
+          state.status = 'running';
+          addLog('cpr', state.status === 'rosc' ? '재심정지 — CPR 재개' : 'CPR 재개', '');
+          startMainTimer();
+        }
+        renderAll();
+      }
+
+      function handlePause() {
+        if (state.status === 'running') {
+          state.status = 'paused';
+          addLog('cpr', 'CPR 일시정지', '');
+          renderAll();
+        }
+      }
+
+      function handleEndCPR() {
+        openModal(
+          'CPR 종료',
+          'ROSC 없이 CPR을 종료(병원 인계 또는 소생술 종료)하고 타이머를 정지할까요?',
+          () => {
+            state.status = 'ended';
+            state.epiTimerActive = false;
+            state.metronomeEnabled = false;
+            startMetronomeLoop();
+            hideUrgentBanner();
+            addLog('cpr', 'CPR 종료 (병원 인계 / 소생술 종료)', `총 경과 ${formatMMSS(state.cprElapsedSec)}`);
+            showToast('CPR이 종료되었습니다. 타임라인에서 인계 요약을 복사할 수 있습니다.', 'info');
+            renderAll();
+          },
+          { confirmLabel: 'CPR 종료' }
+        );
+      }
+
+      function handleROSC() {
+        openModal(
+          '자발순환회복(ROSC) 기록',
+          'ROSC를 기록한 뒤 타이머를 중지할까요, 아니면 계속 진행할까요?',
+          () => {
+            state.status = 'rosc';
+            state.epiTimerActive = false;
+            hideUrgentBanner();
+            // saver locked
+            addLog('rosc', 'ROSC (자발순환회복) 달성 · 타이머 중지', `총 경과 ${formatMMSS(state.cprElapsedSec)}`);
+            showToast('ROSC 기록 완료 (타이머 중지)', 'success');
+            renderAll();
+          },
+          {
+            confirmLabel: '타이머 중지',
+            secondaryLabel: '타이머 계속',
+            onSecondary: () => {
+              if (state.status === 'idle') {
+                state.status = 'running';
+                startMainTimer();
+              } else if (state.status === 'paused') {
+                state.status = 'running';
+                startMainTimer();
+              }
+              // saver locked
+              // saver locked
+              addLog('rosc', 'ROSC (자발순환회복) 달성 · 타이머 계속', `경과 ${formatMMSS(state.cprElapsedSec)}`);
+              showToast('ROSC 기록 완료 (타이머 계속 진행 중)', 'success');
+              renderAll();
+              // saver locked
+            }
+          }
+        );
+      }
+
+      function handleReset() {
+        openModal('전체 기록 초기화', '타이머와 모든 처치·환자 기록을 초기화할까요?', () => {
+          if (mainIntervalId) clearInterval(mainIntervalId);
+          if (metronomeIntervalId) clearInterval(metronomeIntervalId);
+          state.status = 'idle';
+          state.cprElapsedSec = 0;
+          state.cycleRemainingSec = 120;
+          state.epiRemainingSec = state.epiIntervalSec;
+          state.epiTimerActive = false;
+          state.metronomeEnabled = false;
+          state.shockCount = 0;
+          state.epiCount = 0;
+          state.amioCount = 0;
+          state.amioTotalMg = 0;
+          state.lidoCount = 0;
+          state.logs = [];
+          hideUrgentBanner();
+          renderAll();
+          showToast('초기화되었습니다.', 'info');
+        });
+      }
+
+      function ensureRunningOnAction() {
+        if (state.status === 'idle') handleStartOrResume();
+      }
+
+      function handleShock() {
+        ensureAudio();
+        ensureRunningOnAction();
+        state.shockCount += 1;
+        const disp = getComputedShockDisplay(state.selectedEnergy);
+        playBeep(1174, 100, 'sawtooth', 0.18);
+        addLog('shock', `SHOCK #${state.shockCount} (${disp})`, '제세동 직후 즉시 가슴압박 재개');
+        showToast(`⚡ SHOCK #${state.shockCount} (${disp}) 기록됨`, 'warn');
+        renderActionPanel();
+        renderTimelineSummary();
+      }
+
+      function handleEpinephrine() {
+        ensureAudio();
+        ensureRunningOnAction();
+        state.epiCount += 1;
+        state.epiRemainingSec = state.epiIntervalSec;
+        state.epiTimerActive = true;
+        hideUrgentBanner();
+        const dose = getComputedEpiDose();
+        playBeep(784, 90, 'sine', 0.2);
+        addLog('drug', `에피네프린 ${dose.sub} (#${state.epiCount})`, 'NS 플러싱 및 투여 부위 거상');
+        showToast(`💉 에피네프린 #${state.epiCount} 기록 · ${Math.round(state.epiIntervalSec / 60)}분 타이머`, 'success');
+        renderActionPanel();
+        renderTimers();
+        renderTimelineSummary();
+      }
+
+      function handleAmiodarone(isFirst) {
+        ensureAudio();
+        ensureRunningOnAction();
+        state.amioCount += 1;
+        let doseMg = 0;
+        if (state.ageMode === 'adult') {
+          doseMg = isFirst ? 300 : 150;
+        } else {
+          doseMg = Math.min(Math.round(getWeightKg() * 5), 300);
+        }
+        state.amioTotalMg += doseMg;
+        playBeep(659, 90, 'sine', 0.2);
+        addLog('drug', `아미오다론 ${doseMg}mg IV/IO (#${state.amioCount})`, `누적 ${state.amioTotalMg}mg · NS 플러싱`);
+        showToast(`💊 아미오다론 ${doseMg}mg 기록됨`, 'info');
+        renderActionPanel();
+        renderTimelineSummary();
+      }
+
+      function handleLidocaine(isInitial) {
+        ensureAudio();
+        ensureRunningOnAction();
+        state.lidoCount += 1;
+        const w = getWeightKg();
+        let range = '';
+        if (state.ageMode === 'adult') {
+          range = isInitial
+            ? `${Math.round(w * 1)}~${Math.round(w * 1.5)}mg (1~1.5mg/kg)`
+            : `${Math.round(w * 0.5)}~${Math.round(w * 0.75)}mg (0.5~0.75mg/kg)`;
+        } else {
+          range = isInitial
+            ? `${Math.min(Math.round(w * 1), 100)}mg (1mg/kg)`
+            : `${Math.round(w * 0.5)}~${Math.round(w * 0.75)}mg (0.5~0.75mg/kg)`;
+        }
+        playBeep(659, 90, 'sine', 0.2);
+        addLog('drug', `리도카인 ${isInitial ? '초회' : '추가'} (#${state.lidoCount})`, `권장량 ${range}`);
+        showToast(`💊 리도카인 기록됨 (${range})`, 'info');
+        renderActionPanel();
+        renderTimelineSummary();
+      }
+
+      function handleCopySummary() {
+        const p = state.patient;
+        const lines = [
+          `[119 CPR 현장 기록 (${AGE_CONFIG[state.ageMode].label})]`,
+          `- 총 CPR 경과: ${formatMMSS(state.cprElapsedSec)} (${state.status === 'rosc' ? 'ROSC 달성' : state.status})`,
+          `- 제세동: ${state.shockCount}회 | 에피네프린: ${state.epiCount}회 | 항부정맥제: ${state.amioCount + state.lidoCount}회`,
+          `- 환자: ${p.name || '미상'} / ${p.dob || '나이미상'} / ${p.gender} / ${getWeightKg()}kg`,
+          `- 목격: ${p.witness} | 목격자CPR: ${p.bystander} | 발생전 CPC: ${p.cpc}`,
+          `- 시각: LNT ${p.lnt || '-'} / FAT ${p.fat || '-'} / AED부착 ${p.aedTime || '-'}`,
+          `- 과거력: ${p.pmhx.length ? p.pmhx.join(', ') : '미상/없음'}${p.pmhxNote ? ' (' + p.pmhxNote + ')' : ''}`,
+          ``,
+          `[처치 타임라인]`
+        ];
+        [...state.logs].reverse().forEach(l => {
+          lines.push(`[+${l.elapsed} | ${l.clock}] ${l.title}${l.detail ? ' — ' + l.detail : ''}`);
+        });
+        copyTextToClipboard(lines.join('\n'), '인계 요약이 복사되었습니다.');
+      }
+
+      function renderTimers() {
+        document.getElementById('total-cpr-timer').textContent = formatMMSS(state.cprElapsedSec);
+
+        const cycleEl = document.getElementById('cycle-timer');
+        cycleEl.textContent = formatMMSS(state.cycleRemainingSec);
+        cycleEl.className = `text-lg font-black tabular-nums leading-tight ${
+          state.cycleRemainingSec <= 10 && state.status === 'running' ? 'text-red-400 animate-pulse' : 'text-amber-300'
+        }`;
+
+        const epiEl = document.getElementById('epi-countdown');
+        epiEl.textContent = formatMMSS(state.epiRemainingSec);
+        if (!state.epiTimerActive) {
+          epiEl.className = 'text-2xl font-black tabular-nums text-slate-400 leading-tight';
+          document.getElementById('epi-timer-status').textContent = '첫 투여 시 시작';
+        } else if (state.epiRemainingSec === 0) {
+          epiEl.className = 'text-2xl font-black tabular-nums text-red-400 animate-pulse leading-tight';
+          document.getElementById('epi-timer-status').textContent = '투여 시간 경과!';
+        } else {
+          epiEl.className = 'text-2xl font-black tabular-nums text-emerald-400 leading-tight';
+          document.getElementById('epi-timer-status').textContent = '카운트다운 중';
+        }
+      }
+
+      function renderHeaderControls() {
+        const badge = document.getElementById('status-badge');
+        const startBtn = document.getElementById('cpr-start-btn');
+        const startLabel = document.getElementById('cpr-start-label');
+        const pauseBtn = document.getElementById('cpr-pause-btn');
+        const roscBtn = document.getElementById('cpr-rosc-btn');
+        const endBtn = document.getElementById('cpr-end-btn');
+
+        if (state.status === 'idle') {
+          badge.textContent = '대기 중';
+          badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-slate-800 text-slate-300 border border-slate-700 shrink-0';
+          startBtn.classList.remove('hidden');
+          startLabel.textContent = 'AED 패치 부착 · CPR 시작';
+          pauseBtn.classList.add('hidden');
+          roscBtn.classList.add('hidden');
+          endBtn.classList.add('hidden');
+        } else if (state.status === 'running') {
+          badge.textContent = '진행 중';
+          badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 animate-pulse shrink-0';
+          startBtn.classList.add('hidden');
+          pauseBtn.classList.remove('hidden');
+          roscBtn.classList.remove('hidden');
+          endBtn.classList.remove('hidden');
+        } else if (state.status === 'paused') {
+          badge.textContent = '일시정지';
+          badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/40 shrink-0';
+          startBtn.classList.remove('hidden');
+          startLabel.textContent = 'CPR 재개';
+          pauseBtn.classList.add('hidden');
+          roscBtn.classList.remove('hidden');
+          endBtn.classList.remove('hidden');
+        } else if (state.status === 'rosc') {
+          badge.textContent = 'ROSC';
+          badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-sky-500/20 text-sky-300 border border-sky-500/40 shrink-0';
+          startBtn.classList.remove('hidden');
+          startLabel.textContent = '재심정지 시 재개';
+          pauseBtn.classList.add('hidden');
+          roscBtn.classList.add('hidden');
+          endBtn.classList.add('hidden');
+        } else if (state.status === 'ended') {
+          badge.textContent = '종료됨';
+          badge.className = 'px-1.5 py-0.5 text-[10px] font-bold rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+          startBtn.classList.remove('hidden');
+          startLabel.textContent = 'CPR 재개';
+          pauseBtn.classList.add('hidden');
+          roscBtn.classList.add('hidden');
+          endBtn.classList.add('hidden');
+        }
+
+        document.getElementById('rosc-saver-cta').classList.add('hidden');
+
+        document.querySelectorAll('.age-mode-btn').forEach(btn => {
+          const active = btn.dataset.ageMode === state.ageMode;
+          btn.className = `age-mode-btn flex-1 py-1.5 rounded-lg text-xs transition ${
+            active ? 'font-extrabold bg-red-600 text-white shadow' : 'font-bold text-slate-400 hover:text-slate-200'
+          }`;
+        });
+
+        document.getElementById('sound-icon').textContent = state.soundEnabled ? '🔊' : '🔇';
+        const metroBtn = document.getElementById('metronome-toggle-btn');
+        const metroDot = document.getElementById('metronome-dot');
+        const metroLabel = document.getElementById('metronome-label');
+        if (state.metronomeEnabled) {
+          metroBtn.className = 'mt-1 w-full py-0.5 rounded-md bg-emerald-700 border border-emerald-500 text-[10px] font-bold text-white flex items-center justify-center gap-1 tap-btn';
+          metroDot.className = 'w-1.5 h-1.5 rounded-full bg-emerald-300 animate-ping';
+          metroLabel.textContent = `${state.bpm} 박자 중`;
+        } else {
+          metroBtn.className = 'mt-1 w-full py-0.5 rounded-md bg-slate-800 border border-slate-700 text-[10px] font-bold text-slate-300 flex items-center justify-center gap-1 tap-btn';
+          metroDot.className = 'w-1.5 h-1.5 rounded-full bg-slate-500';
+          metroLabel.textContent = '박자 꺼짐';
+        }
+      }
+
+      function renderActionPanel() {
+        const cfg = AGE_CONFIG[state.ageMode];
+        const w = getWeightKg();
+
+        document.getElementById('protocol-mode-tag').textContent = cfg.label;
+        document.getElementById('protocol-summary').textContent = cfg.protocol;
+
+        const energyWrap = document.getElementById('energy-selector');
+        energyWrap.innerHTML = cfg.energies.map(e => {
+          const active = e === state.selectedEnergy;
+          return `<button type="button" data-energy="${e}" class="energy-btn px-2 py-0.5 rounded-md text-[11px] border transition ${
+            active ? 'font-extrabold bg-amber-500 text-slate-950 border-amber-400' : 'font-bold bg-slate-800 text-slate-300 border-slate-700'
+          }">${e}</button>`;
+        }).join('');
+
+        document.getElementById('shock-count-badge').textContent = state.shockCount;
+        document.getElementById('selected-energy-label').textContent = getComputedShockDisplay(state.selectedEnergy);
+        document.getElementById('antiarrhythmic-hint').classList.toggle('hidden', state.shockCount < 3);
+
+        const epiDose = getComputedEpiDose();
+        document.getElementById('epi-dose-badge').textContent = epiDose.label;
+        document.getElementById('epi-btn-sub').textContent = epiDose.sub;
+        document.getElementById('epi-count').textContent = state.epiCount;
+
+        document.getElementById('amio-count').textContent = state.amioCount;
+        document.getElementById('amio-total-mg').textContent = state.amioTotalMg;
+        if (state.ageMode === 'adult') {
+          document.getElementById('amio-btn1-title').textContent = '1차 300mg';
+          document.getElementById('amio-btn1-sub').textContent = '초회 Bolus';
+          document.getElementById('amio-btn2-title').textContent = '2차 150mg';
+        } else {
+          const pedsAmio = Math.min(Math.round(w * 5), 300);
+          document.getElementById('amio-btn1-title').textContent = `5mg/kg (${pedsAmio}mg)`;
+          document.getElementById('amio-btn1-sub').textContent = '불응성 VF/pVT';
+          document.getElementById('amio-btn2-title').textContent = `추가 ${pedsAmio}mg`;
+        }
+
+        document.getElementById('lido-weight-label').textContent = w;
+        document.getElementById('lido-count').textContent = state.lidoCount;
+        if (state.ageMode === 'adult') {
+          document.getElementById('lido-init-title').textContent = '초회 1~1.5mg/kg';
+          document.getElementById('lido-init-mg').textContent = `약 ${Math.round(w * 1)}~${Math.round(w * 1.5)}mg`;
+        } else {
+          document.getElementById('lido-init-title').textContent = '초회 1mg/kg';
+          document.getElementById('lido-init-mg').textContent = `약 ${Math.min(Math.round(w * 1), 100)}mg`;
+        }
+        document.getElementById('lido-add-mg').textContent = `약 ${Math.round(w * 0.5)}~${Math.round(w * 0.75)}mg`;
+      }
+
+      function renderTimelineSummary() {
+        document.getElementById('summary-shock').textContent = `${state.shockCount}회`;
+        document.getElementById('summary-epi').textContent = `${state.epiCount}회`;
+        document.getElementById('summary-anti').textContent = `${state.amioCount + state.lidoCount}회`;
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderTimeline() {
+        const listEl = document.getElementById('timeline-list');
+        document.getElementById('mobile-log-count').textContent = state.logs.length;
+
+        if (state.logs.length === 0) {
+          listEl.innerHTML = `<div class="text-center py-8 text-slate-500 text-xs">아직 기록된 이벤트가 없습니다.<br />상단의 <strong class="text-emerald-400">AED 패치 부착 · CPR 시작</strong> 버튼을 누르면 자동 기록됩니다.</div>`;
+          return;
+        }
+
+        const badgeMap = {
+          cpr: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+          shock: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+          drug: 'bg-red-500/20 text-red-300 border-red-500/30',
+          rosc: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+          patient: 'bg-indigo-500/20 text-indigo-300 border-indigo-500/30',
+          note: 'bg-slate-700 text-slate-200 border-slate-600'
+        };
+
+        listEl.innerHTML = state.logs.map(item => `
+          <div class="bg-slate-950 border border-slate-800 rounded-xl p-2.5 flex items-start justify-between gap-2">
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-black tabular-nums border ${badgeMap[item.category] || badgeMap.note}">+${item.elapsed}</span>
+                <span class="text-[10px] text-slate-500 tabular-nums">${item.clock}</span>
+                <span class="text-xs font-bold text-white">${escapeHtml(item.title)}</span>
+              </div>
+              ${item.detail ? `<p class="text-[11px] text-slate-400 mt-0.5 break-words">${escapeHtml(item.detail)}</p>` : ''}
+            </div>
+            <button type="button" data-delete-log="${item.id}" class="delete-log-btn text-slate-600 hover:text-red-400 text-xs px-1.5 py-0.5 rounded" title="삭제">✕</button>
+          </div>
+        `).join('');
+      }
+
+      function renderTabs() {
+        ['action', 'patient', 'guide', 'log', 'saver'].forEach(t => {
+          document.getElementById(`panel-${t}`).classList.toggle('hidden', state.activeTab !== t);
+        });
+
+        document.querySelectorAll('.bottom-tab-btn').forEach(btn => {
+          const active = btn.dataset.tab === state.activeTab;
+          btn.className = `bottom-tab-btn py-1.5 rounded-xl text-[10px] flex flex-col items-center gap-0.5 tap-btn relative transition ${
+            active ? 'font-extrabold bg-red-600 text-white shadow' : 'font-bold bg-slate-800 text-slate-300'
+          }`;
+        });
+      }
+
+      function renderGuideFilter() {
+        ['epi', 'amio', 'lido', 'peds'].forEach(k => {
+          document.getElementById(`guide-card-${k}`).classList.toggle('hidden', state.guideFilter !== 'all' && state.guideFilter !== k);
+        });
+        document.querySelectorAll('.guide-filter-btn').forEach(btn => {
+          const active = btn.dataset.guideFilter === state.guideFilter;
+          btn.className = `guide-filter-btn px-3 py-1.5 rounded-xl text-xs shrink-0 transition ${
+            active ? 'bg-sky-600 text-white font-extrabold' : 'bg-slate-800 text-slate-300 font-bold'
+          }`;
+        });
+      }
+
+      function renderAll() {
+        renderTimers();
+        renderHeaderControls();
+        renderActionPanel();
+        renderTimelineSummary();
+        renderTimeline();
+        renderTabs();
+        renderGuideFilter();
+      }
+
+      // --- Event Listeners ---
+      document.querySelectorAll('.age-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => setAgeMode(btn.dataset.ageMode));
+      });
+
+      function syncWeight(val) {
+        const num = Number(val);
+        if (num > 0) {
+          state.patient.weight = num;
+          document.getElementById('quick-weight-input').value = num;
+          document.getElementById('pt-weight').value = num;
+          renderActionPanel();
+        }
+      }
+
+      document.getElementById('quick-weight-input').addEventListener('input', e => syncWeight(e.target.value));
+      document.getElementById('pt-weight').addEventListener('input', e => syncWeight(e.target.value));
+
+      document.getElementById('bpm-select').addEventListener('change', (e) => {
+        state.bpm = Number(e.target.value) || 110;
+        if (state.metronomeEnabled) {
+          startMetronomeLoop();
+          showToast(`메트로놈 속도: ${state.bpm} BPM`, 'info');
+        }
+        renderHeaderControls();
+      });
+
+      document.getElementById('cpr-start-btn').addEventListener('click', handleStartOrResume);
+      document.getElementById('cpr-pause-btn').addEventListener('click', handlePause);
+      document.getElementById('cpr-rosc-btn').addEventListener('click', handleROSC);
+      document.getElementById('cpr-end-btn').addEventListener('click', handleEndCPR);
+      document.getElementById('quick-rosc-btn').addEventListener('click', handleROSC);
+      document.getElementById('cpr-reset-btn').addEventListener('click', handleReset);
+
+      document.getElementById('go-saver-from-rosc-btn').addEventListener('click', () => {
+        state.activeTab = 'saver';
+        renderTabs();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      document.getElementById('cycle-reset-btn').addEventListener('click', () => {
+        ensureAudio();
+        state.cycleRemainingSec = 120;
+        if (state.status === 'running') {
+          addLog('cpr', '2분 리듬 확인 및 압박 교대', '사이클 리셋');
+        }
+        renderTimers();
+        showToast('2분 리듬 확인 타이머 리셋', 'info');
+      });
+
+      document.getElementById('sound-toggle-btn').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        if (state.soundEnabled) playBeep(660, 60, 'sine', 0.15);
+        renderHeaderControls();
+      });
+
+      document.getElementById('metronome-toggle-btn').addEventListener('click', toggleMetronome);
+
+      document.getElementById('energy-selector').addEventListener('click', (e) => {
+        const btn = e.target.closest('.energy-btn');
+        if (!btn) return;
+        state.selectedEnergy = btn.dataset.energy;
+        renderActionPanel();
+      });
+
+      document.getElementById('shock-btn').addEventListener('click', handleShock);
+      document.getElementById('epi-btn').addEventListener('click', handleEpinephrine);
+      document.getElementById('banner-quick-epi-btn').addEventListener('click', handleEpinephrine);
+      document.getElementById('banner-dismiss-btn').addEventListener('click', hideUrgentBanner);
+
+      document.getElementById('epi-interval-select').addEventListener('change', (e) => {
+        state.epiIntervalSec = Number(e.target.value) || 180;
+        if (!state.epiTimerActive) {
+          state.epiRemainingSec = state.epiIntervalSec;
+          renderTimers();
+        }
+        showToast(`에피네프린 알림: ${Math.round(state.epiIntervalSec / 60)}분 간격`, 'info');
+      });
+
+      document.getElementById('amio-300-btn').addEventListener('click', () => handleAmiodarone(true));
+      document.getElementById('amio-150-btn').addEventListener('click', () => handleAmiodarone(false));
+      document.getElementById('lido-init-btn').addEventListener('click', () => handleLidocaine(true));
+      document.getElementById('lido-add-btn').addEventListener('click', () => handleLidocaine(false));
+
+      document.querySelectorAll('.quick-action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          ensureRunningOnAction();
+          addLog('note', btn.dataset.quick, '');
+          showToast(`기록됨: ${btn.dataset.quick}`, 'info');
+        });
+      });
+
+      document.querySelectorAll('[data-tab]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = btn.dataset.tab;
+          renderTabs();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.open-guide-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.activeTab = 'guide';
+          state.guideFilter = btn.dataset.openGuide || 'all';
+          renderTabs();
+          renderGuideFilter();
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.guide-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.guideFilter = btn.dataset.guideFilter;
+          renderGuideFilter();
+        });
+      });
+
+      document.getElementById('pt-name').addEventListener('input', e => { state.patient.name = e.target.value; });
+      document.getElementById('pt-dob').addEventListener('input', e => { state.patient.dob = e.target.value; });
+      document.getElementById('pt-lnt').addEventListener('change', e => { state.patient.lnt = e.target.value; });
+      document.getElementById('pt-fat').addEventListener('change', e => { state.patient.fat = e.target.value; });
+      document.getElementById('pt-aed-time').addEventListener('change', e => { state.patient.aedTime = e.target.value; });
+      document.getElementById('pt-pmhx-note').addEventListener('input', e => { state.patient.pmhxNote = e.target.value; });
+
+      function setupSingleChipGroup(selector, dataAttr, stateKey) {
+        document.querySelectorAll(selector).forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.patient[stateKey] = btn.dataset[dataAttr];
+            document.querySelectorAll(selector).forEach(b => {
+              const active = b.dataset[dataAttr] === state.patient[stateKey];
+              b.className = `${selector.slice(1)} py-2 px-1 rounded-lg text-[11px] font-bold border transition ${
+                active ? 'bg-sky-600 border-sky-500 text-white' : 'bg-slate-900 border-slate-700 text-slate-300'
+              }`;
+            });
+          });
+        });
+      }
+
+      setupSingleChipGroup('.gender-btn', 'gender', 'gender');
+      setupSingleChipGroup('.witness-btn', 'witness', 'witness');
+      setupSingleChipGroup('.bystander-btn', 'bystander', 'bystander');
+      const CPC_DESC = {
+        'CPC 1 (양호·의식명료)': 'CPC 1 (의식명료): 양호한 수행능력 · 노동(직업) 가능 / 경미한 신경적 결함 인정',
+        'CPC 2 (중등도·의식O)': 'CPC 2 (의식 O): 중등도 뇌기능 장애 · 독립적 일상생활 가능 / 주거환경에서 노동 가능',
+        'CPC 3 (중증·의식X)': 'CPC 3 (의식 X): 중증 뇌기능 장애 · 뇌손상으로 타인의 도움 필요 (심각한 치매, 마비까지)',
+        'CPC 4 (혼수/식물·의식X)': 'CPC 4 (의식 X): 혼수 또는 식물인간 상태 · 상호작용 없는 무의식 / 대뇌반응 없음',
+        'CPC 5 (뇌사·무호흡/무반사)': 'CPC 5 (의식 X): 뇌사 (Brain Death) · 무호흡, 무반사',
+        '미상': '발생 전 CPC 상태 미상'
+      };
+      setupSingleChipGroup('.cpc-btn', 'cpc', 'cpc');
+      document.querySelectorAll('.cpc-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const box = document.getElementById('cpc-desc-box');
+          box.textContent = CPC_DESC[state.patient.cpc] || '';
+        });
+      });
+      document.getElementById('toggle-cpc-guide-btn').addEventListener('click', () => {
+        document.getElementById('cpc-full-guide').classList.toggle('hidden');
+      });
+
+      document.querySelectorAll('.pmhx-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const val = btn.dataset.pmhx;
+          if (val === '특이과거력 없음') {
+            state.patient.pmhx = state.patient.pmhx.includes(val) ? [] : [val];
+          } else {
+            state.patient.pmhx = state.patient.pmhx.filter(x => x !== '특이과거력 없음');
+            if (state.patient.pmhx.includes(val)) {
+              state.patient.pmhx = state.patient.pmhx.filter(x => x !== val);
+            } else {
+              state.patient.pmhx.push(val);
+            }
+          }
+          document.querySelectorAll('.pmhx-btn').forEach(b => {
+            const active = state.patient.pmhx.includes(b.dataset.pmhx);
+            b.className = `pmhx-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border transition ${
+              active ? 'bg-indigo-600 border-indigo-400 text-white' : 'bg-slate-900 border-slate-700 text-slate-300'
+            }`;
+          });
+        });
+      });
+
+      document.querySelectorAll('.now-time-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.dataset.timeTarget;
+          const now = getNowHHMM();
+          document.getElementById(targetId).value = now;
+          if (targetId === 'pt-lnt') state.patient.lnt = now;
+          if (targetId === 'pt-fat') state.patient.fat = now;
+          if (targetId === 'pt-aed-time') state.patient.aedTime = now;
+        });
+      });
+
+      document.getElementById('save-patient-log-btn').addEventListener('click', () => {
+        const p = state.patient;
+        const summary = `${p.name || '미상'}(${p.gender}, ${p.dob || '나이미상'}, ${getWeightKg()}kg) · 목격:${p.witness} · 목격자CPR:${p.bystander} · CPC:${p.cpc}`;
+        addLog('patient', '환자·현장정보 기록', summary);
+        showToast('환자 정보가 타임라인에 기록되었습니다.', 'success');
+      });
+
+      document.getElementById('quick-custom-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('quick-custom-input');
+        const text = input.value.trim();
+        if (!text) return;
+        addLog('note', text, '');
+        input.value = '';
+        showToast(`기록됨: ${text}`, 'info');
+      });
+
+      document.getElementById('manual-note-form').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const input = document.getElementById('manual-note-input');
+        const text = input.value.trim();
+        if (!text) return;
+        addLog('note', text, '');
+        input.value = '';
+      });
+
+      document.getElementById('timeline-list').addEventListener('click', (e) => {
+        const btn = e.target.closest('.delete-log-btn');
+        if (btn) deleteLog(btn.dataset.deleteLog);
+      });
+
+      document.getElementById('copy-summary-btn').addEventListener('click', handleCopySummary);
+
+      // Heart Saver locked for future update
+
+      document.getElementById('modal-cancel-btn').addEventListener('click', closeModal);
+      document.getElementById('modal-secondary-btn').addEventListener('click', () => {
+        const cb = modalSecondaryCallback;
+        closeModal();
+        if (cb) cb();
+      });
+
+      document.getElementById('modal-confirm-btn').addEventListener('click', () => {
+        const cb = modalCallback;
+        closeModal();
+        if (cb) cb();
+      });
+
+      renderAll();
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
+  </script>
+</body>
+</html>
